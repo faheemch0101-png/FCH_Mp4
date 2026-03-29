@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FCH TikTok Downloader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .fch-glow { 
+            background: linear-gradient(90deg, #ef4444, #fbbf24, #ef4444); 
+            background-size: 200% auto; 
+            -webkit-background-clip: text; 
+            color: transparent; 
+            animation: flow 3s linear infinite; 
+            font-weight: 900;
+        }
+        @keyframes flow { to { background-position: 200% center; } }
+        body { background-color: #05070a; font-family: sans-serif; }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="text-center mb-10">
+        <h1 class="text-6xl font-black italic tracking-tighter">FCH <span class="text-red-600">MP4</span></h1>
+        <p class="text-slate-500 mt-2 font-bold tracking-widest uppercase text-xs">Premium Media Engine</p>
+    </div>
+
+    <div class="w-full max-w-xl bg-slate-900/50 backdrop-blur-2xl p-8 rounded-[3rem] border border-white/5 shadow-2xl">
+        <input type="text" id="url" placeholder="PASTE TIKTOK LINK HERE" 
+            class="w-full bg-black/40 border border-white/10 rounded-2xl p-5 mb-6 outline-none focus:border-red-600 transition-all text-center font-bold">
+        
+        <button onclick="fetchTikTokInfo()" class="w-full bg-red-600 hover:bg-red-700 py-5 rounded-2xl font-black text-lg transition-transform active:scale-95 shadow-lg shadow-red-600/20 mb-4">
+            GET DOWNLOAD LINK
+        </button>
+
+        <div id="loader" class="hidden text-center py-4">
+            <div class="inline-block w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+            <p id="loaderText" class="mt-2 text-sm font-bold text-slate-400 uppercase tracking-widest">Analyzing Video...</p>
+        </div>
+        
+        <div id="res" class="hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div class="bg-black/40 p-4 rounded-3xl border border-white/5 text-center">
+                <img id="img" class="w-full rounded-2xl mb-4 aspect-video object-cover shadow-2xl">
+                <h3 id="ttl" class="font-bold mb-6 px-4 truncate text-sm"></h3>
+                
+                <button id="dlBtn" onclick="startDownload()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-5 rounded-2xl font-black text-xl shadow-xl shadow-emerald-600/20 transition-all active:scale-95">
+                    AUTO DOWNLOAD
+                </button>
+
+                <div id="fallbackArea" class="hidden mt-4">
+                    <p class="text-xs text-slate-400 mb-2 font-bold italic">Auto-download may be restricted.</p>
+                    <a id="manualLink" target="_blank" class="block w-full bg-white/10 hover:bg-white/20 py-3 rounded-xl font-bold text-sm transition-all">
+                        OPEN VIDEO & SAVE MANUALLY
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorArea" class="hidden mt-4 p-4 bg-red-900/20 border border-red-500/30 rounded-2xl text-red-400 text-sm text-center font-medium">
+        </div>
+    </div>
+
+    <footer class="mt-16 text-center">
+        <div class="bg-white/5 px-10 py-4 rounded-full border border-white/10 shadow-xl">
+            <span class="text-slate-500 text-sm font-bold uppercase">Developed by</span>
+            <span class="fch-glow text-3xl ml-3">FCH PRODUCTION</span>
+        </div>
+    </footer>
+
+    <script>
+        // Using a more robust TikTok API endpoint
+        const TIKTOK_API = "https://www.tikwm.com/api/?url=";
+        let downloadUrl = "";
+        let videoTitle = "fch_tiktok_video";
+
+        async function fetchTikTokInfo() {
+            const urlInput = document.getElementById('url').value.trim();
+            const loader = document.getElementById('loader');
+            const resBox = document.getElementById('res');
+            const errorArea = document.getElementById('errorArea');
+            const fallbackArea = document.getElementById('fallbackArea');
+
+            if(!urlInput) return;
+
+            if (!urlInput.includes("tiktok.com")) {
+                errorArea.classList.remove('hidden');
+                errorArea.innerHTML = "Please enter a valid TikTok link.";
+                return;
+            }
+
+            errorArea.classList.add('hidden');
+            resBox.classList.add('hidden');
+            fallbackArea.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            try {
+                // tikwm.com is a very stable public API for TikTok downloads
+                const response = await fetch(`${TIKTOK_API}${encodeURIComponent(urlInput)}`);
+                
+                if (!response.ok) throw new Error("Network response was not ok");
+                
+                const json = await response.json();
+
+                if(!json || !json.data || json.code !== 0) {
+                    throw new Error(json.msg || "The API could not process this link. Please ensure the video is public.");
+                }
+
+                const videoData = json.data;
+                
+                document.getElementById('img').src = videoData.cover || videoData.origin_cover;
+                videoTitle = videoData.title ? videoData.title.substring(0, 50) : "tiktok_video";
+                document.getElementById('ttl').innerText = videoData.title || "Video Ready for Download";
+                
+                // play is the no-watermark link in TikWM API
+                downloadUrl = videoData.play;
+                document.getElementById('manualLink').href = downloadUrl;
+
+                loader.classList.add('hidden');
+                resBox.classList.remove('hidden');
+            } catch (err) {
+                console.error("API Error:", err);
+                loader.classList.add('hidden');
+                errorArea.classList.remove('hidden');
+                errorArea.innerHTML = `<strong>Error:</strong> ${err.message}`;
+            }
+        }
+
+        async function startDownload() {
+            if(!downloadUrl) return;
+            
+            const btn = document.getElementById('dlBtn');
+            const fallbackArea = document.getElementById('fallbackArea');
+            const originalText = btn.innerText;
+            
+            try {
+                btn.innerText = "PREPARING...";
+                btn.disabled = true;
+
+                // Attempt to trigger download
+                const response = await fetch(downloadUrl);
+                if (!response.ok) throw new Error("CORS or Network Block");
+                
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `${videoTitle.replace(/[^a-z0-9]/gi, '_')}.mp4`;
+                document.body.appendChild(a);
+                a.click();
+                
+                setTimeout(() => {
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                }, 100);
+                
+                btn.innerText = "FINISHED!";
+                
+            } catch (err) {
+                console.warn("Direct download failed, attempting alternate method.");
+                fallbackArea.classList.remove('hidden');
+                btn.innerText = "OPENING VIDEO...";
+                
+                // Open in new tab as fallback
+                window.open(downloadUrl, '_blank');
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    if(btn.innerText !== "FINISHED!") btn.innerText = originalText;
+                    else setTimeout(() => btn.innerText = originalText, 2000);
+                }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>
